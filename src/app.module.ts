@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module';
 import { ProductsModule } from './products/products.module';
 import { CategoriesModule } from './categories/categories.module';
 import { RatingsModule } from './ratings/ratings.module';
+import { StoresModule } from './stores/stores.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { RatingsModule } from './ratings/ratings.module';
     ProductsModule,
     CategoriesModule,
     RatingsModule,
+    StoresModule,
   ],
   controllers: [AppController],
   providers: [AppService],
