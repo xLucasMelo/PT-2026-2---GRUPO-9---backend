@@ -9,13 +9,13 @@ import { UpdateStoreRatingDto } from './dto/update-store-rating.dto';
 import { RatingsService } from './ratings.service';
 
 @ApiTags('store-ratings')
-@ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('stores/:storeId/ratings')
 export class RatingsController {
   constructor(private readonly ratingsService: RatingsService) {}
 
   @Post()
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   createStoreRating(
     @Param('storeId', ParseIntPipe) storeId: number,
     @CurrentUser('id') userId: number,
@@ -42,6 +42,8 @@ export class RatingsController {
   }
 
   @Patch(':ratingId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   updateStoreRating(
     @Param('storeId', ParseIntPipe) storeId: number,
     @Param('ratingId', ParseIntPipe) ratingId: number,
@@ -57,6 +59,8 @@ export class RatingsController {
   }
 
   @Delete(':ratingId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   removeStoreRating(
     @Param('storeId', ParseIntPipe) storeId: number,
     @Param('ratingId', ParseIntPipe) ratingId: number,
@@ -74,6 +78,8 @@ export class RatingsController {
   }
 
   @Post(':ratingId/comments')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   createRatingComment(
     @Param('storeId', ParseIntPipe) storeId: number,
     @Param('ratingId', ParseIntPipe) ratingId: number,
@@ -89,6 +95,8 @@ export class RatingsController {
   }
 
   @Patch(':ratingId/comments/:commentId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   updateRatingComment(
     @Param('storeId', ParseIntPipe) storeId: number,
     @Param('ratingId', ParseIntPipe) ratingId: number,
@@ -106,6 +114,8 @@ export class RatingsController {
   }
 
   @Delete(':ratingId/comments/:commentId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   removeRatingComment(
     @Param('storeId', ParseIntPipe) storeId: number,
     @Param('ratingId', ParseIntPipe) ratingId: number,
