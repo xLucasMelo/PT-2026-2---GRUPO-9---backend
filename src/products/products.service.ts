@@ -1,26 +1,101 @@
 import {ForbiddenException,Injectable,NotFoundException} from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  SupabaseStorageService,
+  type StoredObject,
+} from '../storage/supabase-storage.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import type { ValidatedProductImage } from './product-images';
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: SupabaseStorageService,
+  ) {}
 
-  async create(userId: number, createProductDto: CreateProductDto) {
+  async create(
+    userId: number,
+    createProductDto: CreateProductDto,
+    images: ValidatedProductImage[] = [],
+  ) {
     await this.ensureStoreOwnedByUser(createProductDto.storeId, userId);
     await this.ensureCategoryExists(createProductDto.categoryId);
 
-    return this.prisma.product.create({
-      data: {
-        name: createProductDto.name,
-        description: createProductDto.description,
-        price: createProductDto.price,
-        stock: createProductDto.stock,
-        categoryId: createProductDto.categoryId,
-        storeId: createProductDto.storeId,
-      },
-    });
+    // Só envia ao Storage depois de confirmar autorização e categoria.
+    const uploaded = await this.uploadProductImages(
+      createProductDto.storeId,
+      images,
+    );
+
+    try {
+      return await this.prisma.product.create({
+        data: {
+          name: createProductDto.name,
+          description: createProductDto.description,
+          price: createProductDto.price,
+          stock: createProductDto.stock,
+          categoryId: createProductDto.categoryId,
+          storeId: createProductDto.storeId,
+          ...(uploaded.length > 0 && {
+            images: {
+              create: uploaded.map((object, order) => ({
+                imageUrl: object.publicUrl,
+                order,
+              })),
+            },
+          }),
+        },
+        include: {
+          images: { orderBy: { order: 'asc' } },
+        },
+      });
+    } catch (error) {
+      // Evita objetos órfãos no Storage se o banco rejeitar a criação.
+      await this.storage.removeQuietly(uploaded.map((object) => object.path));
+      throw error;
+    }
+  }
+
+  /**
+   * Envia as imagens com caminhos gerados no servidor
+   * (`stores/{storeId}/products/{uuid}.{ext}`). Se qualquer envio falhar,
+   * remove os que já tinham sido enviados nesta requisição e relança o erro.
+   */
+  private async uploadProductImages(
+    storeId: number,
+    images: ValidatedProductImage[],
+  ): Promise<StoredObject[]> {
+    if (images.length === 0) return [];
+
+    const results = await Promise.allSettled(
+      images.map((image) =>
+        this.storage.upload(
+          `stores/${storeId}/products/${randomUUID()}.${image.extension}`,
+          image.buffer,
+          image.mimeType,
+        ),
+      ),
+    );
+
+    const succeeded = results
+      .filter(
+        (result): result is PromiseFulfilledResult<StoredObject> =>
+          result.status === 'fulfilled',
+      )
+      .map((result) => result.value);
+    const failure = results.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+
+    if (failure) {
+      await this.storage.removeQuietly(succeeded.map((object) => object.path));
+      throw failure.reason;
+    }
+
+    return succeeded;
   }
 
   async findAll() {
