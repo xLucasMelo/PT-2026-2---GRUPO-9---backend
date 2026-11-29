@@ -1,4 +1,4 @@
-import {ForbiddenException,Injectable,NotFoundException} from '@nestjs/common';
+import {BadRequestException,ForbiddenException,Injectable,NotFoundException} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -130,6 +130,7 @@ export class ProductsService {
     id: number,
     userId: number,
     updateProductDto: UpdateProductDto,
+    images: ValidatedProductImage[] = [],
   ) {
     const product = await this.findOne(id);
     await this.ensureStoreOwnedByUser(product.storeId, userId);
@@ -142,9 +143,119 @@ export class ProductsService {
       await this.ensureCategoryExists(updateProductDto.categoryId);
     }
 
-    return this.prisma.product.update({
-      where: { id },
-      data: {
+    // Valida a nova disposição antes de enviar qualquer arquivo ao Storage.
+    const layout = this.resolveImageLayout(
+      product.images,
+      updateProductDto.imageLayout,
+      images.length,
+    );
+    const uploaded = layout
+      ? await this.uploadProductImages(
+          updateProductDto.storeId ?? product.storeId,
+          images,
+        )
+      : [];
+
+    try {
+      const updated = await this.prisma.product.update({
+        where: { id },
+        data: {
+          ...this.productFieldsToUpdate(updateProductDto),
+          ...(layout && {
+            images: {
+              deleteMany: {},
+              create: layout.slots.map((slot, order) => ({
+                imageUrl:
+                  slot.kind === 'existing'
+                    ? slot.imageUrl
+                    : uploaded[slot.uploadIndex].publicUrl,
+                order,
+              })),
+            },
+          }),
+        },
+        include: {
+          images: { orderBy: { order: 'asc' } },
+        },
+      });
+
+      // Só apaga do Storage as imagens descartadas depois que o banco confirmou.
+      if (layout) {
+        await this.storage.removeQuietly(
+          layout.removedUrls
+            .map((url) => this.storage.pathFromPublicUrl(url))
+            .filter((path): path is string => path !== null),
+        );
+      }
+      return updated;
+    } catch (error) {
+      await this.storage.removeQuietly(uploaded.map((object) => object.path));
+      throw error;
+    }
+  }
+
+  /**
+   * Interpreta "imageLayout". Retorna null quando as imagens não devem mudar.
+   * Garante que ids pertencem ao produto, não se repetem e que a quantidade
+   * de "new" corresponde aos arquivos enviados.
+   */
+  private resolveImageLayout(
+    currentImages: { id: number; imageUrl: string }[],
+    imageLayout: string | undefined,
+    uploadedCount: number,
+  ): {
+    slots: Array<
+      | { kind: 'existing'; imageUrl: string }
+      | { kind: 'new'; uploadIndex: number }
+    >;
+    removedUrls: string[];
+  } | null {
+    if (imageLayout === undefined) {
+      if (uploadedCount > 0) {
+        throw new BadRequestException(
+          'Informe "imageLayout" para indicar a posição das novas imagens.',
+        );
+      }
+      return null;
+    }
+
+    const tokens = imageLayout === '' ? [] : imageLayout.split(',');
+    const byId = new Map(currentImages.map((image) => [image.id, image]));
+    const keptIds = new Set<number>();
+    let uploadIndex = 0;
+
+    const slots = tokens.map((token) => {
+      if (token === 'new') return { kind: 'new' as const, uploadIndex: uploadIndex++ };
+      const imageId = Number(token);
+      const image = byId.get(imageId);
+      if (!image) {
+        throw new BadRequestException(
+          `A imagem ${token} não pertence a este produto.`,
+        );
+      }
+      if (keptIds.has(imageId)) {
+        throw new BadRequestException(`A imagem ${token} foi repetida.`);
+      }
+      keptIds.add(imageId);
+      return { kind: 'existing' as const, imageUrl: image.imageUrl };
+    });
+
+    if (uploadIndex !== uploadedCount) {
+      throw new BadRequestException(
+        'A quantidade de imagens novas não corresponde a "imageLayout".',
+      );
+    }
+
+    return {
+      slots,
+      removedUrls: currentImages
+        .filter((image) => !keptIds.has(image.id))
+        .map((image) => image.imageUrl),
+    };
+  }
+
+  private productFieldsToUpdate(updateProductDto: UpdateProductDto) {
+    return {
         ...(updateProductDto.name !== undefined && {
           name: updateProductDto.name,
         }),
@@ -163,17 +274,26 @@ export class ProductsService {
         ...(updateProductDto.storeId !== undefined && {
           storeId: updateProductDto.storeId,
         }),
-      },
-    });
+    };
   }
 
   async remove(id: number, userId: number) {
     const product = await this.findOne(id);
     await this.ensureStoreOwnedByUser(product.storeId, userId);
 
-    return this.prisma.product.delete({
+    const deleted = await this.prisma.product.delete({
       where: { id },
     });
+
+    // As linhas de ProductImage saem em cascata; apaga também os arquivos
+    // do Storage (só depois que o banco confirmou a exclusão).
+    await this.storage.removeQuietly(
+      product.images
+        .map((image) => this.storage.pathFromPublicUrl(image.imageUrl))
+        .filter((path): path is string => path !== null),
+    );
+
+    return deleted;
   }
 
   private async ensureStoreOwnedByUser(storeId: number, userId: number) {

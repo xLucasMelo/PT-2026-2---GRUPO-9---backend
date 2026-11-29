@@ -64,6 +64,21 @@ export class SupabaseStorageService {
     return { path, publicUrl: data.publicUrl };
   }
 
+  /**
+   * Extrai o caminho do objeto a partir de uma URL pública deste bucket.
+   * Retorna null para URLs externas (que não devem ser removidas do Storage).
+   */
+  pathFromPublicUrl(url: string): string | null {
+    const marker = `/storage/v1/object/public/${this.productImagesBucket}/`;
+    const markerIndex = url.indexOf(marker);
+    if (markerIndex < 0) return null;
+    try {
+      return decodeURIComponent(url.slice(markerIndex + marker.length).split('?')[0]);
+    } catch {
+      return null;
+    }
+  }
+
   /** Remove objetos (melhor esforço): falhas são registradas, nunca lançadas. */
   async removeQuietly(paths: string[]): Promise<void> {
     if (paths.length === 0) return;

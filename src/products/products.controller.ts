@@ -48,13 +48,23 @@ export class ProductsController {
     return this.productsService.findOne(id);
   }
 
+  // JSON (sem mexer nas imagens) ou multipart com "imageLayout" + novos arquivos em "images".
   @Patch(':id')
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(
+    FilesInterceptor(
+      PRODUCT_IMAGES_FIELD,
+      MAX_PRODUCT_IMAGES,
+      productImagesMulterOptions,
+    ),
+  )
   update(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser('id') userId: number,
     @Body() updateProductDto: UpdateProductDto,
+    @UploadedFiles(ProductImagesValidationPipe) images: ValidatedProductImage[],
   ) {
-    return this.productsService.update(id, userId, updateProductDto);
+    return this.productsService.update(id, userId, updateProductDto, images);
   }
 
   @Delete(':id')
