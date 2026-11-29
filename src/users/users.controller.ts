@@ -9,14 +9,18 @@ import {
   ParseIntPipe,
   Patch,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { QueryUsersDto } from './dto/query-users.dto';
@@ -24,6 +28,7 @@ import { UpdatePasswordDto } from './dto/update-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UsersService } from './users.service';
+import { ProfileImageValidationPipe, profileImageMulterOptions, type ValidatedProfileImage } from './profile-image';
 
 @ApiTags('users')
 @Controller('users')
@@ -60,11 +65,14 @@ export class UsersController {
     status: HttpStatus.CONFLICT,
     description: 'Nome de usuário já em uso.',
   })
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(FileInterceptor('profileImage', profileImageMulterOptions))
   async updateProfile(
     @CurrentUser('id') userId: number,
     @Body() updateUserDto: UpdateUserDto,
+    @UploadedFile(ProfileImageValidationPipe) profileImage?: ValidatedProfileImage,
   ): Promise<UserResponseDto> {
-    return this.usersService.update(userId, updateUserDto);
+    return this.usersService.update(userId, updateUserDto, profileImage);
   }
 
   @Patch('me/password')

@@ -6,6 +6,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
+import { SupabaseStorageService, type StoredObject } from '../storage/supabase-storage.service';
+import type { ValidatedProfileImage } from './profile-image';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
@@ -17,7 +20,7 @@ import { UserResponseDto } from './dto/user-response.dto';
 export class UsersService {
   private readonly saltRounds = 10;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly storage: SupabaseStorageService) {}
 
   async create(createUserDto: CreateUserDto): Promise<UserResponseDto> {
     const normalizedEmail = createUserDto.email.trim().toLowerCase();
@@ -199,8 +202,8 @@ export class UsersService {
     });
   }
 
-  async update(id: number, updateUserDto: UpdateUserDto): Promise<UserResponseDto> {
-    await this.findById(id);
+  async update(id: number, updateUserDto: UpdateUserDto, profileImage?: ValidatedProfileImage): Promise<UserResponseDto> {
+    const existingUser = await this.findById(id);
 
     if (updateUserDto.username) {
       const normalizedUsername = updateUserDto.username.trim();
@@ -216,20 +219,47 @@ export class UsersService {
       }
     }
 
-    const updatedUser = await this.prisma.user.update({
-      where: { id },
-      data: {
-        ...(updateUserDto.name && { name: updateUserDto.name.trim() }),
-        ...(updateUserDto.username && {
-          username: updateUserDto.username.trim(),
-        }),
-        ...(updateUserDto.profilePictureUrl !== undefined && {
-          profilePictureUrl: updateUserDto.profilePictureUrl,
-        }),
-      },
-    });
+    let uploaded: StoredObject | null = null;
+    if (profileImage) {
+      uploaded = await this.storage.upload(
+        `users/${id}/profile/${randomUUID()}.${profileImage.extension}`,
+        profileImage.buffer,
+        profileImage.mimeType,
+      );
+    }
 
-    return new UserResponseDto(updatedUser);
+    try {
+      const updatedUser = await this.prisma.user.update({
+        where: { id },
+        data: {
+          ...(updateUserDto.name && { name: updateUserDto.name.trim() }),
+          ...(updateUserDto.username && { username: updateUserDto.username.trim() }),
+          ...(uploaded
+            ? { profilePictureUrl: uploaded.publicUrl }
+            : updateUserDto.profilePictureUrl !== undefined
+              ? { profilePictureUrl: updateUserDto.profilePictureUrl }
+              : {}),
+        },
+      });
+
+      if (existingUser.profilePictureUrl && uploaded) {
+        const marker = `/storage/v1/object/public/${this.storage.productImagesBucket}/`;
+        const markerIndex = existingUser.profilePictureUrl.indexOf(marker);
+        if (markerIndex >= 0) {
+          try {
+            const oldPath = decodeURIComponent(existingUser.profilePictureUrl.slice(markerIndex + marker.length).split('?')[0]);
+            await this.storage.removeQuietly([oldPath]);
+          } catch {
+            return new UserResponseDto(updatedUser);
+          }
+        }
+      }
+
+      return new UserResponseDto(updatedUser);
+    } catch (error) {
+      if (uploaded) await this.storage.removeQuietly([uploaded.path]);
+      throw error;
+    }
   }
 
   async updatePassword(
