@@ -91,6 +91,18 @@ export class UsersService {
         name: true,
         profilePictureUrl: true,
         createdAt: true,
+        stores: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            categoryId: true,
+            category: { select: { name: true } },
+            logoUrl: true,
+            bannerUrl: true,
+            stickerUrl: true,
+          },
+        },
       },
     });
 
@@ -98,7 +110,93 @@ export class UsersService {
       throw new NotFoundException(`Usuário com ID ${id} não encontrado.`);
     }
 
-    return user;
+    return {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      profilePictureUrl: user.profilePictureUrl,
+      createdAt: user.createdAt,
+      stores: user.stores.map((store) => ({
+        id: store.id,
+        name: store.name,
+        categoryId: store.categoryId,
+        categoryName: store.category.name,
+        logoUrl: store.logoUrl,
+        bannerUrl: store.bannerUrl,
+        stickerUrl: store.stickerUrl,
+      })),
+    };
+  }
+
+  async findPublicRatings(id: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`Usuário com ID ${id} não encontrado.`);
+    }
+
+    const [storeRatings, productRatings] = await Promise.all([
+      this.prisma.storeRating.findMany({
+        where: { userId: id },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          createdAt: true,
+          user: { select: { name: true, profilePictureUrl: true } },
+        },
+      }),
+      this.prisma.productRating.findMany({
+        where: { userId: id },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          rating: true,
+          comment: true,
+          createdAt: true,
+          user: { select: { name: true, profilePictureUrl: true } },
+        },
+      }),
+    ]);
+
+    return [
+      ...storeRatings.map((rating) => ({ ...rating, source: 'store' as const })),
+      ...productRatings.map((rating) => ({ ...rating, source: 'product' as const })),
+    ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async findPublicRatingComments(id: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`Usuário com ID ${id} não encontrado.`);
+    }
+
+    return this.prisma.ratingComment.findMany({
+      where: { userId: id, storeRatingId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        content: true,
+        createdAt: true,
+        updatedAt: true,
+        storeRating: {
+          select: {
+            id: true,
+            rating: true,
+            storeId: true,
+            store: { select: { id: true, name: true } },
+          },
+        },
+      },
+    });
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<UserResponseDto> {
