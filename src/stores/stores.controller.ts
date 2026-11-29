@@ -1,8 +1,11 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CreateStoreDto } from './dto/create-store.dto';
+import { UpdateStoreDto } from './dto/update-store.dto';
+import { STORE_IMAGE_FIELDS, StoreImagesValidationPipe, storeImagesMulterOptions, type ValidatedStoreImages } from './store-images';
 import { StoresService } from './stores.service';
 
 @ApiTags('stores')
@@ -13,8 +16,14 @@ export class StoresController {
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  create(@CurrentUser('id') userId: number, @Body() createStoreDto: CreateStoreDto) {
-    return this.storesService.create(userId, createStoreDto);
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(FileFieldsInterceptor(STORE_IMAGE_FIELDS, storeImagesMulterOptions))
+  create(
+    @CurrentUser('id') userId: number,
+    @Body() createStoreDto: CreateStoreDto,
+    @UploadedFiles(StoreImagesValidationPipe) images: ValidatedStoreImages,
+  ) {
+    return this.storesService.create(userId, createStoreDto, images);
   }
 
   @Get()
@@ -30,5 +39,19 @@ export class StoresController {
   @Get(':storeId/products')
   findProducts(@Param('storeId', ParseIntPipe) storeId: number) {
     return this.storesService.findPublicProducts(storeId);
+  }
+
+  @Patch(':storeId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @UseInterceptors(FileFieldsInterceptor(STORE_IMAGE_FIELDS, storeImagesMulterOptions))
+  update(
+    @Param('storeId', ParseIntPipe) storeId: number,
+    @CurrentUser('id') userId: number,
+    @Body() updateStoreDto: UpdateStoreDto,
+    @UploadedFiles(StoreImagesValidationPipe) images: ValidatedStoreImages,
+  ) {
+    return this.storesService.update(userId, storeId, updateStoreDto, images);
   }
 }
