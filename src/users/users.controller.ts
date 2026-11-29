@@ -103,6 +103,25 @@ export class UsersController {
     return this.usersService.delete(userId);
   }
 
+  @Get(':id/ratings')
+  @ApiOperation({ summary: 'Listar avaliações públicas escritas por um usuário' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Avaliações públicas do usuário retornadas com sucesso.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'Usuário não encontrado.',
+  })
+  async getPublicRatings(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.findPublicRatings(id);
+  }
+
+  @Get(':id/comments')
+  async getPublicRatingComments(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.findPublicRatingComments(id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obter perfil público de um usuário por ID' })
   @ApiResponse({

@@ -8,15 +8,13 @@ import { UpdateStoreRatingDto } from './dto/update-store-rating.dto';
 @Injectable()
 export class RatingsService {
   private readonly publicUserSelect = {
-    id: true,
-    username: true,
     name: true,
     profilePictureUrl: true,
   } as const;
 
   private readonly ratingInclude = {
     user: { select: this.publicUserSelect },
-    store: { select: { id: true, name: true } },
+    store: { select: { id: true, name: true, bannerUrl: true } },
     comments: {
       orderBy: { createdAt: 'asc' as const },
       include: { user: { select: this.publicUserSelect } },
@@ -55,13 +53,30 @@ export class RatingsService {
   }
 
   async findStoreRatings(storeId: number) {
-    await this.ensureStoreExists(storeId);
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: { id: true, name: true, bannerUrl: true, userId: true },
+    });
+    if (!store) {
+      throw new NotFoundException('Loja não encontrada.');
+    }
 
-    return this.prisma.storeRating.findMany({
+    const ratings = await this.prisma.storeRating.findMany({
       where: { storeId },
       orderBy: { createdAt: 'desc' },
-      include: this.ratingInclude,
+      select: {
+        id: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+        user: { select: this.publicUserSelect },
+      },
     });
+
+    return {
+      store: { id: store.id, name: store.name, bannerUrl: store.bannerUrl, ownerId: store.userId },
+      ratings,
+    };
   }
 
   async findStoreRating(storeId: number, ratingId: number) {
