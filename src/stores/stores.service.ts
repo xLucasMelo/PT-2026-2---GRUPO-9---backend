@@ -88,6 +88,46 @@ export class StoresService {
     }
   }
 
+  /**
+   * Exclui a loja do usuário. Produtos não têm cascata a partir da loja, então
+   * são removidos na mesma transação (imagens, avaliações e comentários
+   * seguem em cascata). Os arquivos no Storage só são apagados depois que o
+   * banco confirmou a exclusão.
+   */
+  async remove(userId: number, storeId: number): Promise<{ message: string }> {
+    const store = await this.prisma.store.findUnique({
+      where: { id: storeId },
+      select: {
+        userId: true,
+        logoUrl: true,
+        bannerUrl: true,
+        stickerUrl: true,
+        products: { select: { images: { select: { imageUrl: true } } } },
+      },
+    });
+    if (!store) throw new NotFoundException('Loja não encontrada.');
+    if (store.userId !== userId) throw new ForbiddenException('Você não é proprietário desta loja.');
+
+    await this.prisma.$transaction([
+      this.prisma.product.deleteMany({ where: { storeId } }),
+      this.prisma.store.delete({ where: { id: storeId } }),
+    ]);
+
+    const urls = [
+      store.logoUrl,
+      store.bannerUrl,
+      store.stickerUrl,
+      ...store.products.flatMap((product) => product.images.map((image) => image.imageUrl)),
+    ].filter((url): url is string => Boolean(url));
+    await this.storage.removeQuietly(
+      urls
+        .map((url) => this.storagePathFromPublicUrl(url))
+        .filter((path): path is string => path !== null),
+    );
+
+    return { message: 'Loja excluída com sucesso.' };
+  }
+
   private async uploadStoreImages(storeId: number, images: ValidatedStoreImages): Promise<{
     urls: Partial<Record<'logoUrl' | 'bannerUrl' | 'stickerUrl', string>>;
     objects: StoredObject[];

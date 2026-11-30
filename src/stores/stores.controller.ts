@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -53,5 +53,15 @@ export class StoresController {
     @UploadedFiles(StoreImagesValidationPipe) images: ValidatedStoreImages,
   ) {
     return this.storesService.update(userId, storeId, updateStoreDto, images);
+  }
+
+  @Delete(':storeId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  remove(
+    @Param('storeId', ParseIntPipe) storeId: number,
+    @CurrentUser('id') userId: number,
+  ) {
+    return this.storesService.remove(userId, storeId);
   }
 }
