@@ -63,7 +63,7 @@ export class UsersController {
   })
   @ApiResponse({
     status: HttpStatus.CONFLICT,
-    description: 'Nome de usuário já em uso.',
+    description: 'Nome de usuário ou e-mail já em uso.',
   })
   @ApiConsumes('multipart/form-data', 'application/json')
   @UseInterceptors(FileInterceptor('profileImage', profileImageMulterOptions))

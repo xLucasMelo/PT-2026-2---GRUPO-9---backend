@@ -219,6 +219,17 @@ export class UsersService {
       }
     }
 
+    if (updateUserDto.email) {
+      const emailInUse = await this.prisma.user.findFirst({
+        where: { email: updateUserDto.email, NOT: { id } },
+        select: { id: true },
+      });
+
+      if (emailInUse) {
+        throw new ConflictException('Este e-mail já está em uso.');
+      }
+    }
+
     let uploaded: StoredObject | null = null;
     if (profileImage) {
       uploaded = await this.storage.upload(
@@ -234,6 +245,7 @@ export class UsersService {
         data: {
           ...(updateUserDto.name && { name: updateUserDto.name.trim() }),
           ...(updateUserDto.username && { username: updateUserDto.username.trim() }),
+          ...(updateUserDto.email && { email: updateUserDto.email }),
           ...(uploaded
             ? { profilePictureUrl: uploaded.publicUrl }
             : updateUserDto.profilePictureUrl !== undefined

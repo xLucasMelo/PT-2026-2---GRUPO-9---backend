@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUrl, Length, Matches } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsOptional, IsString, IsUrl, Length, Matches, MaxLength } from 'class-validator';
 
 export class UpdateUserDto {
   @ApiPropertyOptional({ example: 'João Pedro da Silva', description: 'Nome completo' })
@@ -16,6 +17,13 @@ export class UpdateUserDto {
       'O nome de usuário deve conter de 3 a 30 caracteres alfanuméricos, hífen ou underline',
   })
   username?: string;
+
+  @ApiPropertyOptional({ example: 'joao.novo@exemplo.com', description: 'Novo e-mail de acesso' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEmail({}, { message: 'Informe um endereço de e-mail válido' })
+  @MaxLength(254, { message: 'O e-mail deve ter no máximo 254 caracteres' })
+  email?: string;
 
   @ApiPropertyOptional({
     example: 'https://exemplo.com/fotos/perfil-novo.jpg',
