@@ -1,71 +1,99 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
+export const SITE_NAME = 'Stock.io';
+
+export type MailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+};
+
+/**
+ * Envio de e-mails via Gmail (SMTP com senha de app).
+ *
+ * Variáveis: MAIL_USER (conta Gmail do site) e MAIL_APP_PASSWORD (senha de
+ * app de 16 caracteres). Sem elas, a aplicação continua funcionando e o envio
+ * é registrado no log — o conteúdo só aparece fora de produção.
+ */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private transporter: nodemailer.Transporter | null = null;
+  private readonly transporter: nodemailer.Transporter | null;
+  private readonly from: string | null;
 
-  constructor() {
-    const host = process.env.MAIL_HOST;
-    const port = Number(process.env.MAIL_PORT) || 587;
-    const user = process.env.MAIL_USER;
-    const pass = process.env.MAIL_PASS;
+  constructor(private readonly config: ConfigService) {
+    const user = this.config.get<string>('MAIL_USER')?.trim();
+    // A senha de app é exibida pelo Google em grupos de 4; espaços são ignorados.
+    const pass = this.config.get<string>('MAIL_APP_PASSWORD')?.replace(/\s+/g, '');
 
     if (user && pass) {
       this.transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: {
-          user,
-          pass,
-        },
+        service: 'gmail',
+        auth: { user, pass },
       });
-      this.logger.log(`Mailer configurado via SMTP: ${host}:${port}`);
+      this.from = `"${SITE_NAME}" <${user}>`;
+      this.logger.log('Envio de e-mails configurado via Gmail.');
     } else {
+      this.transporter = null;
+      this.from = null;
       this.logger.warn(
-        'MAIL_USER ou MAIL_PASS não configurados. Modo DEV ativado: códigos de recuperação serão impressos no console.',
+        'MAIL_USER ou MAIL_APP_PASSWORD não configurados: e-mails não serão enviados.',
       );
     }
   }
 
-  async sendPasswordResetCode(email: string, code: string): Promise<void> {
-    const from = process.env.MAIL_FROM || 'noreply@dbstock.com';
-    const subject = 'Recuperação de Senha - Código de Verificação';
-    const text = `Olá!\n\nVocê solicitou a recuperação de senha da sua conta.\nSeu código de verificação é: ${code}\nEste código é válido por 15 minutos.\n\nSe você não solicitou esta alteração, ignore este e-mail.`;
+  get isConfigured(): boolean {
+    return this.transporter !== null;
+  }
+
+  /** Envia um e-mail. Lança erro se o envio falhar. */
+  async send(message: MailMessage): Promise<void> {
+    if (!this.transporter || !this.from) {
+      if (this.config.get<string>('NODE_ENV') !== 'production') {
+        this.logger.log(
+          `\n==================================================\n[DEV MAIL] Para: ${message.to}\nAssunto: ${message.subject}\n\n${message.text}\n==================================================`,
+        );
+      } else {
+        this.logger.error(
+          `E-mail "${message.subject}" não enviado: serviço de e-mail não configurado.`,
+        );
+      }
+      return;
+    }
+
+    await this.transporter.sendMail({ from: this.from, ...message });
+  }
+
+  async sendPasswordResetLink(to: string, resetLink: string, expiresInMinutes: number): Promise<void> {
+    const subject = `${SITE_NAME} - Redefinição de senha`;
+    const text = [
+      'Olá!',
+      '',
+      `Recebemos um pedido para redefinir a senha da sua conta no ${SITE_NAME}.`,
+      'Para criar uma nova senha, acesse o link abaixo:',
+      '',
+      resetLink,
+      '',
+      `Este link expira em ${expiresInMinutes} minutos e só pode ser usado uma vez.`,
+      'Se você não fez esse pedido, ignore este e-mail: sua senha continua a mesma.',
+    ].join('\n');
     const html = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-        <h2 style="color: #1a202c;">Recuperação de Senha</h2>
-        <p>Olá,</p>
-        <p>Você solicitou a recuperação de senha da sua conta.</p>
-        <div style="margin: 24px 0; padding: 16px; background-color: #f7fafc; text-align: center; border-radius: 6px;">
-          <span style="font-size: 28px; font-weight: bold; letter-spacing: 4px; color: #2b6cb0;">${code}</span>
-        </div>
-        <p style="color: #718096; font-size: 14px;">Este código é válido por <strong>15 minutos</strong>.</p>
-        <p style="color: #a0aec0; font-size: 12px; margin-top: 32px;">Se você não solicitou esta alteração, ignore este e-mail.</p>
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; color: #1a202c;">
+        <h2 style="margin-top: 0;">Redefinição de senha</h2>
+        <p>Olá!</p>
+        <p>Recebemos um pedido para redefinir a senha da sua conta no <strong>${SITE_NAME}</strong>.</p>
+        <p style="margin: 28px 0; text-align: center;">
+          <a href="${resetLink}" style="display: inline-block; padding: 14px 28px; background-color: #7139ff; color: #ffffff; text-decoration: none; border-radius: 999px; font-weight: bold;">Criar nova senha</a>
+        </p>
+        <p style="font-size: 14px;">Se o botão não funcionar, copie e cole este endereço no navegador:<br /><a href="${resetLink}" style="color: #7139ff; word-break: break-all;">${resetLink}</a></p>
+        <p style="font-size: 14px; color: #4a5568;">Este link expira em <strong>${expiresInMinutes} minutos</strong> e só pode ser usado uma vez.</p>
+        <p style="font-size: 12px; color: #718096; margin-top: 32px;">Se você não fez esse pedido, ignore este e-mail: sua senha continua a mesma.</p>
       </div>
     `;
 
-    if (this.transporter) {
-      try {
-        await this.transporter.sendMail({
-          from,
-          to: email,
-          subject,
-          text,
-          html,
-        });
-        this.logger.log(`E-mail de recuperação enviado para ${email}`);
-        return;
-      } catch (error) {
-        this.logger.error(`Falha ao enviar e-mail para ${email}:`, error);
-      }
-    }
-
-    // Fallback de desenvolvimento (registra código no console para testes locais ágeis)
-    this.logger.log(
-      `\n==================================================\n[DEV MAIL] Código de recuperação para ${email}: ${code}\n==================================================\n`,
-    );
+    await this.send({ to, subject, text, html });
   }
 }

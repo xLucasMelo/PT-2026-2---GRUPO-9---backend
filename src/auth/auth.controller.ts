@@ -64,13 +64,13 @@ export class AuthController {
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Solicitar código de recuperação de senha (US08)',
+    summary: 'Solicitar link de redefinição de senha (US08)',
     description:
-      'Gera um código de verificação numérico de 6 dígitos com expiração de 15 minutos e envia por e-mail.',
+      'Gera um token de uso único (válido por 30 minutos), guarda apenas o hash SHA-256 e envia o link FRONT_URL/redefinir-senha?token=... para o e-mail informado. A resposta é sempre a mesma, exista ou não a conta.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Solicitação processada com sucesso.',
+    description: 'Mensagem genérica de solicitação recebida.',
   })
   async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.forgotPassword(forgotPasswordDto);
@@ -79,9 +79,9 @@ export class AuthController {
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Redefinir senha com o código de verificação (US09)',
+    summary: 'Redefinir senha com o token do link (US09)',
     description:
-      'Valida o código de verificação de uso único e define a nova senha para o usuário.',
+      'Valida o token (hash, expiração e uso único), salva a nova senha com bcrypt e invalida o link.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -89,7 +89,7 @@ export class AuthController {
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
-    description: 'Código de recuperação inválido ou expirado.',
+    description: 'Link de redefinição inválido, expirado ou já utilizado.',
   })
   async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
     return this.authService.resetPassword(resetPasswordDto);

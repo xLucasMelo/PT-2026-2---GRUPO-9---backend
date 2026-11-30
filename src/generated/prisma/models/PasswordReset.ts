@@ -39,7 +39,7 @@ export type PasswordResetSumAggregateOutputType = {
 export type PasswordResetMinAggregateOutputType = {
   id: number | null
   userId: number | null
-  code: string | null
+  tokenHash: string | null
   expiresAt: Date | null
   used: boolean | null
   createdAt: Date | null
@@ -48,7 +48,7 @@ export type PasswordResetMinAggregateOutputType = {
 export type PasswordResetMaxAggregateOutputType = {
   id: number | null
   userId: number | null
-  code: string | null
+  tokenHash: string | null
   expiresAt: Date | null
   used: boolean | null
   createdAt: Date | null
@@ -57,7 +57,7 @@ export type PasswordResetMaxAggregateOutputType = {
 export type PasswordResetCountAggregateOutputType = {
   id: number
   userId: number
-  code: number
+  tokenHash: number
   expiresAt: number
   used: number
   createdAt: number
@@ -78,7 +78,7 @@ export type PasswordResetSumAggregateInputType = {
 export type PasswordResetMinAggregateInputType = {
   id?: true
   userId?: true
-  code?: true
+  tokenHash?: true
   expiresAt?: true
   used?: true
   createdAt?: true
@@ -87,7 +87,7 @@ export type PasswordResetMinAggregateInputType = {
 export type PasswordResetMaxAggregateInputType = {
   id?: true
   userId?: true
-  code?: true
+  tokenHash?: true
   expiresAt?: true
   used?: true
   createdAt?: true
@@ -96,7 +96,7 @@ export type PasswordResetMaxAggregateInputType = {
 export type PasswordResetCountAggregateInputType = {
   id?: true
   userId?: true
-  code?: true
+  tokenHash?: true
   expiresAt?: true
   used?: true
   createdAt?: true
@@ -192,7 +192,7 @@ export type PasswordResetGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type PasswordResetGroupByOutputType = {
   id: number
   userId: number
-  code: string
+  tokenHash: string
   expiresAt: Date
   used: boolean
   createdAt: Date
@@ -224,7 +224,7 @@ export type PasswordResetWhereInput = {
   NOT?: Prisma.PasswordResetWhereInput | Prisma.PasswordResetWhereInput[]
   id?: Prisma.IntFilter<"PasswordReset"> | number
   userId?: Prisma.IntFilter<"PasswordReset"> | number
-  code?: Prisma.StringFilter<"PasswordReset"> | string
+  tokenHash?: Prisma.StringFilter<"PasswordReset"> | string
   expiresAt?: Prisma.DateTimeFilter<"PasswordReset"> | Date | string
   used?: Prisma.BoolFilter<"PasswordReset"> | boolean
   createdAt?: Prisma.DateTimeFilter<"PasswordReset"> | Date | string
@@ -234,7 +234,7 @@ export type PasswordResetWhereInput = {
 export type PasswordResetOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
-  code?: Prisma.SortOrder
+  tokenHash?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   used?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -243,21 +243,21 @@ export type PasswordResetOrderByWithRelationInput = {
 
 export type PasswordResetWhereUniqueInput = Prisma.AtLeast<{
   id?: number
+  tokenHash?: string
   AND?: Prisma.PasswordResetWhereInput | Prisma.PasswordResetWhereInput[]
   OR?: Prisma.PasswordResetWhereInput[]
   NOT?: Prisma.PasswordResetWhereInput | Prisma.PasswordResetWhereInput[]
   userId?: Prisma.IntFilter<"PasswordReset"> | number
-  code?: Prisma.StringFilter<"PasswordReset"> | string
   expiresAt?: Prisma.DateTimeFilter<"PasswordReset"> | Date | string
   used?: Prisma.BoolFilter<"PasswordReset"> | boolean
   createdAt?: Prisma.DateTimeFilter<"PasswordReset"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
-}, "id">
+}, "id" | "tokenHash">
 
 export type PasswordResetOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
-  code?: Prisma.SortOrder
+  tokenHash?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   used?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -274,14 +274,14 @@ export type PasswordResetScalarWhereWithAggregatesInput = {
   NOT?: Prisma.PasswordResetScalarWhereWithAggregatesInput | Prisma.PasswordResetScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"PasswordReset"> | number
   userId?: Prisma.IntWithAggregatesFilter<"PasswordReset"> | number
-  code?: Prisma.StringWithAggregatesFilter<"PasswordReset"> | string
+  tokenHash?: Prisma.StringWithAggregatesFilter<"PasswordReset"> | string
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"PasswordReset"> | Date | string
   used?: Prisma.BoolWithAggregatesFilter<"PasswordReset"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PasswordReset"> | Date | string
 }
 
 export type PasswordResetCreateInput = {
-  code: string
+  tokenHash: string
   expiresAt: Date | string
   used?: boolean
   createdAt?: Date | string
@@ -291,14 +291,14 @@ export type PasswordResetCreateInput = {
 export type PasswordResetUncheckedCreateInput = {
   id?: number
   userId: number
-  code: string
+  tokenHash: string
   expiresAt: Date | string
   used?: boolean
   createdAt?: Date | string
 }
 
 export type PasswordResetUpdateInput = {
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -308,7 +308,7 @@ export type PasswordResetUpdateInput = {
 export type PasswordResetUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   userId?: Prisma.IntFieldUpdateOperationsInput | number
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -317,14 +317,14 @@ export type PasswordResetUncheckedUpdateInput = {
 export type PasswordResetCreateManyInput = {
   id?: number
   userId: number
-  code: string
+  tokenHash: string
   expiresAt: Date | string
   used?: boolean
   createdAt?: Date | string
 }
 
 export type PasswordResetUpdateManyMutationInput = {
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -333,7 +333,7 @@ export type PasswordResetUpdateManyMutationInput = {
 export type PasswordResetUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   userId?: Prisma.IntFieldUpdateOperationsInput | number
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -352,7 +352,7 @@ export type PasswordResetOrderByRelationAggregateInput = {
 export type PasswordResetCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
-  code?: Prisma.SortOrder
+  tokenHash?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   used?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -366,7 +366,7 @@ export type PasswordResetAvgOrderByAggregateInput = {
 export type PasswordResetMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
-  code?: Prisma.SortOrder
+  tokenHash?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   used?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -375,7 +375,7 @@ export type PasswordResetMaxOrderByAggregateInput = {
 export type PasswordResetMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
-  code?: Prisma.SortOrder
+  tokenHash?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   used?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -433,7 +433,7 @@ export type BoolFieldUpdateOperationsInput = {
 }
 
 export type PasswordResetCreateWithoutUserInput = {
-  code: string
+  tokenHash: string
   expiresAt: Date | string
   used?: boolean
   createdAt?: Date | string
@@ -441,7 +441,7 @@ export type PasswordResetCreateWithoutUserInput = {
 
 export type PasswordResetUncheckedCreateWithoutUserInput = {
   id?: number
-  code: string
+  tokenHash: string
   expiresAt: Date | string
   used?: boolean
   createdAt?: Date | string
@@ -479,7 +479,7 @@ export type PasswordResetScalarWhereInput = {
   NOT?: Prisma.PasswordResetScalarWhereInput | Prisma.PasswordResetScalarWhereInput[]
   id?: Prisma.IntFilter<"PasswordReset"> | number
   userId?: Prisma.IntFilter<"PasswordReset"> | number
-  code?: Prisma.StringFilter<"PasswordReset"> | string
+  tokenHash?: Prisma.StringFilter<"PasswordReset"> | string
   expiresAt?: Prisma.DateTimeFilter<"PasswordReset"> | Date | string
   used?: Prisma.BoolFilter<"PasswordReset"> | boolean
   createdAt?: Prisma.DateTimeFilter<"PasswordReset"> | Date | string
@@ -487,14 +487,14 @@ export type PasswordResetScalarWhereInput = {
 
 export type PasswordResetCreateManyUserInput = {
   id?: number
-  code: string
+  tokenHash: string
   expiresAt: Date | string
   used?: boolean
   createdAt?: Date | string
 }
 
 export type PasswordResetUpdateWithoutUserInput = {
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -502,7 +502,7 @@ export type PasswordResetUpdateWithoutUserInput = {
 
 export type PasswordResetUncheckedUpdateWithoutUserInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -510,7 +510,7 @@ export type PasswordResetUncheckedUpdateWithoutUserInput = {
 
 export type PasswordResetUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
-  code?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenHash?: Prisma.StringFieldUpdateOperationsInput | string
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   used?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -521,7 +521,7 @@ export type PasswordResetUncheckedUpdateManyWithoutUserInput = {
 export type PasswordResetSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   userId?: boolean
-  code?: boolean
+  tokenHash?: boolean
   expiresAt?: boolean
   used?: boolean
   createdAt?: boolean
@@ -531,7 +531,7 @@ export type PasswordResetSelect<ExtArgs extends runtime.Types.Extensions.Interna
 export type PasswordResetSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   userId?: boolean
-  code?: boolean
+  tokenHash?: boolean
   expiresAt?: boolean
   used?: boolean
   createdAt?: boolean
@@ -541,7 +541,7 @@ export type PasswordResetSelectCreateManyAndReturn<ExtArgs extends runtime.Types
 export type PasswordResetSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   userId?: boolean
-  code?: boolean
+  tokenHash?: boolean
   expiresAt?: boolean
   used?: boolean
   createdAt?: boolean
@@ -551,13 +551,13 @@ export type PasswordResetSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
 export type PasswordResetSelectScalar = {
   id?: boolean
   userId?: boolean
-  code?: boolean
+  tokenHash?: boolean
   expiresAt?: boolean
   used?: boolean
   createdAt?: boolean
 }
 
-export type PasswordResetOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "code" | "expiresAt" | "used" | "createdAt", ExtArgs["result"]["passwordReset"]>
+export type PasswordResetOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "tokenHash" | "expiresAt" | "used" | "createdAt", ExtArgs["result"]["passwordReset"]>
 export type PasswordResetInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -576,7 +576,7 @@ export type $PasswordResetPayload<ExtArgs extends runtime.Types.Extensions.Inter
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
     userId: number
-    code: string
+    tokenHash: string
     expiresAt: Date
     used: boolean
     createdAt: Date
@@ -1006,7 +1006,7 @@ export interface Prisma__PasswordResetClient<T, Null = never, ExtArgs extends ru
 export interface PasswordResetFieldRefs {
   readonly id: Prisma.FieldRef<"PasswordReset", 'Int'>
   readonly userId: Prisma.FieldRef<"PasswordReset", 'Int'>
-  readonly code: Prisma.FieldRef<"PasswordReset", 'String'>
+  readonly tokenHash: Prisma.FieldRef<"PasswordReset", 'String'>
   readonly expiresAt: Prisma.FieldRef<"PasswordReset", 'DateTime'>
   readonly used: Prisma.FieldRef<"PasswordReset", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"PasswordReset", 'DateTime'>

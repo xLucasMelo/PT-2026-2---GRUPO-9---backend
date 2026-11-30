@@ -97,7 +97,7 @@ model ProductImage {
 model PasswordReset {
   id        Int      @id @default(autoincrement())
   userId    Int      @map("user_id")
-  code      String
+  tokenHash String   @unique @map("token_hash") // SHA-256 do token enviado por e-mail
   expiresAt DateTime @map("expires_at")
   used      Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")

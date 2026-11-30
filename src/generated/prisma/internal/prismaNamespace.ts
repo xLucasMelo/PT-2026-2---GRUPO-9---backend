@@ -1197,7 +1197,7 @@ export type ProductImageScalarFieldEnum = (typeof ProductImageScalarFieldEnum)[k
 export const PasswordResetScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
-  code: 'code',
+  tokenHash: 'tokenHash',
   expiresAt: 'expiresAt',
   used: 'used',
   createdAt: 'createdAt'

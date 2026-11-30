@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaExceptionFilter } from '../src/common/filters/prisma-exception.filter';
+import { MailService } from '../src/mail/mail.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('Auth & Users (e2e)', () => {
@@ -17,7 +18,8 @@ describe('Auth & Users (e2e)', () => {
   const mockPrismaService = {
     $connect: jest.fn(),
     $disconnect: jest.fn(),
-    $transaction: jest.fn(async (ops: any[]) => {
+    $transaction: jest.fn(async (ops: any) => {
+      if (typeof ops === 'function') return ops(mockPrismaService);
       const results = [];
       for (const op of ops) {
         results.push(await op);
@@ -99,7 +101,12 @@ describe('Auth & Users (e2e)', () => {
       updateMany: jest.fn(async ({ where, data }: any) => {
         let count = 0;
         for (const reset of mockPasswordResetsDb) {
-          if (reset.userId === where.userId && reset.used === where.used) {
+          const matches =
+            (where.id === undefined || reset.id === where.id) &&
+            (where.userId === undefined || reset.userId === where.userId) &&
+            (where.used === undefined || reset.used === where.used) &&
+            (where.expiresAt === undefined || reset.expiresAt > where.expiresAt.gt);
+          if (matches) {
             Object.assign(reset, data);
             count++;
           }
@@ -110,31 +117,16 @@ describe('Auth & Users (e2e)', () => {
         const newReset = {
           id: mockPasswordResetsDb.length + 1,
           userId: data.userId,
-          code: data.code,
+          tokenHash: data.tokenHash,
           expiresAt: data.expiresAt,
-          used: data.used,
+          used: false,
           createdAt: new Date(),
         };
         mockPasswordResetsDb.push(newReset);
         return newReset;
       }),
-      findFirst: jest.fn(async ({ where }: any) => {
-        return (
-          mockPasswordResetsDb.find(
-            (r) =>
-              r.userId === where.userId &&
-              r.code === where.code &&
-              r.used === where.used &&
-              r.expiresAt > new Date(),
-          ) || null
-        );
-      }),
-      update: jest.fn(async ({ where, data }: any) => {
-        const reset = mockPasswordResetsDb.find((r) => r.id === where.id);
-        if (!reset) throw new Error('Not found');
-        Object.assign(reset, data);
-        return reset;
-      }),
+      findUnique: jest.fn(async ({ where }: any) =>
+        mockPasswordResetsDb.find((r) => r.tokenHash === where.tokenHash) || null),
     },
   };
 
@@ -303,51 +295,61 @@ describe('Auth & Users (e2e)', () => {
   });
 
   describe('Fluxo de Recuperação de Senha (US08, US09)', () => {
-    it('deve solicitar código de recuperação via POST /auth/forgot-password (US08)', async () => {
+    let resetToken = '';
+
+    it('deve enviar link de redefinição via POST /auth/forgot-password (US08)', async () => {
+      const mailService = app.get(MailService);
+      const sendSpy = jest
+        .spyOn(mailService, 'sendPasswordResetLink')
+        .mockResolvedValue(undefined);
+
       const response = await request(app.getHttpServer())
         .post('/auth/forgot-password')
         .send({ email: 'maria@exemplo.com' })
         .expect(200);
 
-      expect(response.body.message).toContain('código de recuperação');
-      expect(mockPasswordResetsDb.length).toBeGreaterThan(0);
+      expect(response.body.message).toContain('link para redefinir sua senha');
+      expect(sendSpy).toHaveBeenCalledTimes(1);
+      const link = sendSpy.mock.calls[0][1] as string;
+      resetToken = new URL(link).searchParams.get('token') ?? '';
+      expect(resetToken).toMatch(/^[a-f0-9]{64}$/);
+      expect(mockPasswordResetsDb.at(-1)?.tokenHash).not.toBe(resetToken);
     });
 
-    it('deve rejeitar código inválido via POST /auth/reset-password (US09)', async () => {
+    it('deve responder a mesma mensagem para e-mail não cadastrado (US08)', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/auth/forgot-password')
+        .send({ email: 'ninguem@exemplo.com' })
+        .expect(200);
+
+      expect(response.body.message).toContain('link para redefinir sua senha');
+    });
+
+    it('deve rejeitar token inválido via POST /auth/reset-password (US09)', async () => {
       await request(app.getHttpServer())
         .post('/auth/reset-password')
-        .send({
-          email: 'maria@exemplo.com',
-          code: '000000',
-          newPassword: 'NovaSenhaForte123',
-          confirmNewPassword: 'NovaSenhaForte123',
-        })
+        .send({ token: 'f'.repeat(64), newPassword: 'NovaSenhaForte123' })
         .expect(400);
     });
 
-    it('deve redefinir senha com sucesso com código válido (US09)', async () => {
-      const validCode = mockPasswordResetsDb[mockPasswordResetsDb.length - 1].code;
-
+    it('deve redefinir senha com token válido e permitir login (US09)', async () => {
       const response = await request(app.getHttpServer())
         .post('/auth/reset-password')
-        .send({
-          email: 'maria@exemplo.com',
-          code: validCode,
-          newPassword: 'NovaSenhaForte123',
-          confirmNewPassword: 'NovaSenhaForte123',
-        })
+        .send({ token: resetToken, newPassword: 'NovaSenhaForte123' })
         .expect(200);
 
       expect(response.body.message).toContain('sucesso');
 
-      // Login com a nova senha deve funcionar
       await request(app.getHttpServer())
         .post('/auth/login')
-        .send({
-          email: 'maria@exemplo.com',
-          password: 'NovaSenhaForte123',
-        })
+        .send({ email: 'maria@exemplo.com', password: 'NovaSenhaForte123' })
         .expect(200);
+
+      // O mesmo link não pode ser usado de novo.
+      await request(app.getHttpServer())
+        .post('/auth/reset-password')
+        .send({ token: resetToken, newPassword: 'OutraSenhaForte123' })
+        .expect(400);
     });
   });
 });
